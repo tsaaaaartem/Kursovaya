@@ -5,8 +5,20 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Kursovaya"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
-
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        Title="StarJump" Height="1000" Width="600"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        PreviewKeyUp="Window_PreviewKeyUp">
+    
+    <Grid Margin="10">
+        <Canvas x:Name="GameCanvas" ClipToBounds="True">
+            <Canvas.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#0F172A" Offset="0" />
+                    <GradientStop Color="#1E293B" Offset="1" />
+                </LinearGradientBrush>
+            </Canvas.Background>
+        </Canvas>
     </Grid>
 </Window>

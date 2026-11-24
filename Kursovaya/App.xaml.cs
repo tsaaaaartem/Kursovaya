@@ -10,4 +10,3 @@ namespace Kursovaya;
 public partial class App : Application
 {
 }
-

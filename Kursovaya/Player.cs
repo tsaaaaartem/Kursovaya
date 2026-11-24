@@ -1,0 +1,117 @@
+﻿namespace Kursovaya;
+
+public class Player : GameObject
+{
+    public const double DefaultWidth = 36;
+    public const double DefaultHeight = 36;
+    public const double Gravity = 1650.0;
+    public const double BaseJumpVelocity = -850.0;
+
+    private const double MaxHorizontalSpeed = 600.0;
+    private const double MinHorizontalSpeed = 150.0;
+    private const double HorizontalAcceleration = 2000.0;
+    private const double HorizontalFriction = 1000.0;
+
+    private readonly double _screenWidth;
+    private bool _moveLeft;
+    private bool _moveRight;
+
+    public double VelocityX { get; private set; }
+    public double VelocityY { get; private set; }
+    public double PreviousBottom { get; private set; }
+
+    public static double MaxJumpHeight =>
+        (BaseJumpVelocity * BaseJumpVelocity) / (2.0 * Gravity);
+
+    public Player(double x, double y, double screenWidth)
+        : base(x, y, DefaultWidth, DefaultHeight)
+    {
+        _screenWidth = screenWidth;
+        PreviousBottom = y + Height;
+    }
+
+    public void SetMoveInput(bool moveLeft, bool moveRight)
+    {
+        _moveLeft = moveLeft;
+        _moveRight = moveRight;
+    }
+
+    public void MoveHorizontal(double deltaTime)
+    {
+        int direction = 0;
+        if (_moveLeft) direction -= 1;
+        if (_moveRight) direction += 1;
+
+        if (direction != 0)
+        {
+            if (VelocityX * direction < MinHorizontalSpeed)
+            {
+                VelocityX = MinHorizontalSpeed * direction;
+            }
+
+            VelocityX += direction * HorizontalAcceleration * deltaTime;
+            VelocityX = Math.Clamp(VelocityX, -MaxHorizontalSpeed, MaxHorizontalSpeed);
+        }
+        else
+        {
+            double deceleration = HorizontalFriction * deltaTime;
+            if (Math.Abs(VelocityX) <= deceleration)
+            {
+                VelocityX = 0;
+            }
+            else
+            {
+                VelocityX -= Math.Sign(VelocityX) * deceleration;
+            }
+        }
+
+        X += VelocityX * deltaTime;
+
+        if (X + Width < 0)
+        {
+            X = _screenWidth;
+        }
+        else if (X > _screenWidth)
+        {
+            X = -Width;
+        }
+    }
+
+    public void LandOn(double platformTopY)
+    {
+        Y = platformTopY - Height;
+        PreviousBottom = platformTopY;
+        Jump();
+    }
+    
+    public void Jump()
+    {
+        VelocityY = BaseJumpVelocity;
+    }
+    
+
+    public void ApplyGravity(double deltaTime)
+    {
+        double prevVelocityY = VelocityY;
+        VelocityY += Gravity * deltaTime;
+        Y += (prevVelocityY + VelocityY) * 0.5 * deltaTime;
+    }
+
+    public void Move(double deltaTime)
+    {
+        MoveHorizontal(deltaTime);
+        ApplyGravity(deltaTime);
+    }
+
+    public override void ShiftY(double deltaY)
+    {
+        base.ShiftY(deltaY);
+        PreviousBottom += deltaY;
+    }
+
+    public override void Update(double deltaTime)
+    {
+        PreviousBottom = Y + Height;
+        Move(deltaTime);
+    }
+}
