@@ -1,6 +1,8 @@
-﻿namespace Kursovaya;
+﻿using System.Windows;
 
-public class Player : GameObject
+namespace Kursovaya;
+
+public class Player : GameObject, IMovable, ICollidable, IScreenWrappable
 {
     public const double DefaultWidth = 36;
     public const double DefaultHeight = 36;
@@ -15,10 +17,13 @@ public class Player : GameObject
     private readonly double _screenWidth;
     private bool _moveLeft;
     private bool _moveRight;
+    public bool IsDead { get; private set; }
 
     public double VelocityX { get; private set; }
     public double VelocityY { get; private set; }
     public double PreviousBottom { get; private set; }
+    
+    public Rect Hitbox => new(X, Y, Width, Height);
 
     public static double MaxJumpHeight =>
         (BaseJumpVelocity * BaseJumpVelocity) / (2.0 * Gravity);
@@ -66,12 +71,15 @@ public class Player : GameObject
         }
 
         X += VelocityX * deltaTime;
-
+    }
+    
+    public void WrapScreen(double screenWidth)
+    {
         if (X + Width < 0)
         {
-            X = _screenWidth;
+            X = screenWidth;
         }
-        else if (X > _screenWidth)
+        else if (X > screenWidth)
         {
             X = -Width;
         }
@@ -99,6 +107,7 @@ public class Player : GameObject
 
     public void Move(double deltaTime)
     {
+        PreviousBottom = Y + Height;
         MoveHorizontal(deltaTime);
         ApplyGravity(deltaTime);
     }
@@ -108,10 +117,9 @@ public class Player : GameObject
         base.ShiftY(deltaY);
         PreviousBottom += deltaY;
     }
-
-    public override void Update(double deltaTime)
+    
+    public void OnCollision(GameObject other)
     {
-        PreviousBottom = Y + Height;
-        Move(deltaTime);
+        //
     }
 }

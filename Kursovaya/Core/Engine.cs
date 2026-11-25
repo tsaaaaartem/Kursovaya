@@ -7,6 +7,8 @@ public class Engine
     private readonly Spawner _spawner;
     private readonly Camera _camera;
     private readonly CollisionResolver _collisionResolver;
+    
+    private readonly List<Platform> _platformBuffer = new();
     private readonly List<GameObject> _objects = new();
     private readonly List<Platform> _spawnBuffer = new();
 
@@ -78,17 +80,36 @@ public class Engine
 
         for (int i = 0; i < _objects.Count; i++)
         {
-            _objects[i].Update(deltaTime);
+            GameObject obj = _objects[i];
+
+            if (obj is IMovable movable)
+            {
+                movable.Move(deltaTime);
+            }
+
+            if (obj is IScreenWrappable wrappable)
+            {
+                wrappable.WrapScreen(ScreenWidth);
+            }
         }
 
         _collisionResolver.Resolve(_player, _objects);
+        RemoveOutdatedObjects();
+
+        if (_player.IsDead)
+        {
+            FrameUpdated?.Invoke();
+            FinishGame();
+            return;
+        }
+
         ApplyCameraShift(deltaTime);
 
-        _spawnBuffer.Clear();
-        _spawner.GeneratePlatformsAbove(_spawnBuffer);
-        for (int i = 0; i < _spawnBuffer.Count; i++)
+        _platformBuffer.Clear();
+        _spawner.GeneratePlatformsAbove(_platformBuffer);
+        for (int i = 0; i < _platformBuffer.Count; i++)
         {
-            AddObject(_spawnBuffer[i]);
+            AddObject(_platformBuffer[i]);
         }
 
         RemoveOutdatedObjects();
@@ -161,6 +182,8 @@ public class Engine
         }
 
         _player = null;
+        
+        _camera.ResetCameraTargetY();
     }
 
     private void AddObject(GameObject obj)

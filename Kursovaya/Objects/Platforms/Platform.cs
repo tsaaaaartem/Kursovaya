@@ -1,11 +1,15 @@
-﻿namespace Kursovaya;
+﻿using System.Windows;
 
-public class Platform : GameObject
+namespace Kursovaya;
+
+public abstract class Platform : GameObject, ICollidable
 {
     public const double DefaultWidth = 80;
-    public const double DefaultHeight = 20;
+    public const double DefaultHeight = 18;
 
-    public Platform(double x, double y, double width = DefaultWidth, double height = DefaultHeight)
+    public Rect Hitbox => new(X, Y, Width, Height);
+
+    protected Platform(double x, double y, double width = DefaultWidth, double height = DefaultHeight)
         : base(x, y, width, height)
     {
     }
@@ -21,10 +25,5 @@ public class Platform : GameObject
         {
             OnPlayerLand(player);
         }
-    }
-
-    public override void Update(double deltaTime)
-    {
-
     }
 }

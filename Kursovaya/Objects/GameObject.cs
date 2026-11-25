@@ -6,6 +6,7 @@ public abstract class GameObject
     public double Y { get; protected set; }
     public double Width { get; protected set; }
     public double Height { get; protected set; }
+    public bool DestroyBool {get; protected set;}
 
     protected GameObject(double x, double y, double width, double height)
     {
@@ -15,10 +16,13 @@ public abstract class GameObject
         Height = height;
     }
 
-    public abstract void Update(double deltaTime);
-
     public virtual void ShiftY(double deltaY)
     {
         Y += deltaY;
+    }
+    
+    public void Destroy()
+    {
+        DestroyBool = true;
     }
 }

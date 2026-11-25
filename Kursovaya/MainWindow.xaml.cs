@@ -181,11 +181,17 @@ public partial class MainWindow : Window
                 Height = obj.Height,
                 Fill = PlayerFillBrush,
             },
-            Platform => new Rectangle
+            StandardPlatform => new Rectangle
             {
                 Width = obj.Width,
                 Height = obj.Height,
                 Fill = Brushes.Gray
+            },
+            MovingPlatform => new Rectangle
+            {
+                Width = obj.Width,
+                Height = obj.Height,
+                Fill = Brushes.Coral
             },
             _ => throw new NotSupportedException($"Неизвестный игровой объект: {obj.GetType().Name}")
         };
