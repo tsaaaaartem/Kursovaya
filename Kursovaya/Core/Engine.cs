@@ -1,21 +1,17 @@
-﻿using System.Diagnostics;
-using System.Windows.Media;
-
-namespace Kursovaya;
+﻿namespace Kursovaya;
 
 public class Engine
 {
-    private const double CameraFollowSpeed = 6.5;
     private const double MaxDeltaTime = 0.05;
 
     private readonly Spawner _spawner;
-    private readonly Stopwatch _stopwatch = new();
+    private readonly Camera _camera;
+    private readonly CollisionResolver _collisionResolver;
     private readonly List<GameObject> _objects = new();
     private readonly List<Platform> _spawnBuffer = new();
 
     private Player? _player;
     private bool _isRunning;
-    private TimeSpan _lastRenderingTime = TimeSpan.Zero;
 
     public double ScreenWidth { get; }
     public double ScreenHeight { get; }
@@ -30,6 +26,8 @@ public class Engine
         ScreenWidth = screenWidth;
         ScreenHeight = screenHeight;
         _spawner = new Spawner(screenWidth);
+        _camera = new Camera(screenHeight);
+        _collisionResolver = new CollisionResolver();
     }
 
     public void StartGame()
@@ -54,11 +52,7 @@ public class Engine
         }
 
         _player.Jump();
-
         _isRunning = true;
-        _lastRenderingTime = TimeSpan.Zero;
-        _stopwatch.Restart();
-        CompositionTarget.Rendering += OnRendering;
 
         FrameUpdated?.Invoke();
     }
@@ -73,30 +67,13 @@ public class Engine
         _player?.SetMoveInput(moveLeft, moveRight);
     }
 
-    private void OnRendering(object? sender, EventArgs e)
+    public void Tick(double deltaTime)
     {
-        if (!_isRunning || _player == null)
+        if (!_isRunning || _player == null || deltaTime <= 0)
         {
             return;
         }
 
-        if (e is RenderingEventArgs args)
-        {
-            if (args.RenderingTime == _lastRenderingTime)
-            {
-                return;
-            }
-
-            _lastRenderingTime = args.RenderingTime;
-        }
-
-        double deltaTime = _stopwatch.Elapsed.TotalSeconds;
-        if (deltaTime <= 0)
-        {
-            return;
-        }
-
-        _stopwatch.Restart();
         deltaTime = Math.Min(deltaTime, MaxDeltaTime);
 
         for (int i = 0; i < _objects.Count; i++)
@@ -104,8 +81,8 @@ public class Engine
             _objects[i].Update(deltaTime);
         }
 
-        ResolveCollisions();
-        UpdateCamera(deltaTime);
+        _collisionResolver.Resolve(_player, _objects);
+        ApplyCameraShift(deltaTime);
 
         _spawnBuffer.Clear();
         _spawner.GeneratePlatformsAbove(_spawnBuffer);
@@ -125,65 +102,25 @@ public class Engine
         FrameUpdated?.Invoke();
     }
 
-    private void ResolveCollisions()
-    {
-        if (_player == null || _player.VelocityY <= 0)
-        {
-            return;
-        }
-
-        for (int i = 0; i < _objects.Count; i++)
-        {
-            if (_objects[i] is Platform platform)
-            {
-                bool horizontalOverlap = _player.X + _player.Width > platform.X &&
-                                         _player.X < platform.X + platform.Width;
-                bool crossedTopEdge = _player.PreviousBottom <= platform.Y + 10.0 &&
-                                      _player.Y + _player.Height >= platform.Y;
-
-                if (horizontalOverlap && crossedTopEdge)
-                {
-                    platform.OnCollision(_player);
-                    break;
-                }
-            }
-        }
-    }
-
-    private void UpdateCamera(double deltaTime)
+    private void ApplyCameraShift(double deltaTime)
     {
         if (_player == null)
         {
             return;
         }
 
-        double middleLine = ScreenHeight * 0.5;
-        double upperClampLine = ScreenHeight * 0.22;
-
-        if (_player.Y >= middleLine)
-        {
-            return;
-        }
-
-        double desiredShift = middleLine - _player.Y;
-        double smoothShift = desiredShift * Math.Min(1.0, CameraFollowSpeed * deltaTime);
-
-        if (_player.Y + smoothShift < upperClampLine)
-        {
-            smoothShift = upperClampLine - _player.Y;
-        }
-
-        if (smoothShift <= 0)
+        double shiftY = _camera.CalculateShiftY(_player.Y, deltaTime);
+        if (shiftY <= 0)
         {
             return;
         }
 
         for (int i = 0; i < _objects.Count; i++)
         {
-            _objects[i].ShiftY(smoothShift);
+            _objects[i].ShiftY(shiftY);
         }
 
-        _spawner.ShiftSpawnTrackers(smoothShift);
+        _spawner.ShiftSpawnTrackers(shiftY);
     }
 
     private void RemoveOutdatedObjects()
@@ -211,18 +148,12 @@ public class Engine
         }
 
         _isRunning = false;
-        CompositionTarget.Rendering -= OnRendering;
-        _stopwatch.Stop();
-
         FrameUpdated?.Invoke();
     }
 
     private void StopAndClear()
     {
         _isRunning = false;
-        CompositionTarget.Rendering -= OnRendering;
-        _stopwatch.Stop();
-        _lastRenderingTime = TimeSpan.Zero;
 
         for (int i = _objects.Count - 1; i >= 0; i--)
         {

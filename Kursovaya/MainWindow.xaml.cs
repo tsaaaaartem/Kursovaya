@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.Diagnostics;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -11,14 +12,17 @@ public partial class MainWindow : Window
 
     private Engine? _engine;
     private readonly Dictionary<GameObject, (UIElement Element, TranslateTransform Transform)> _visuals = new();
+    private readonly Stopwatch _frameStopwatch = new();
 
+    private TimeSpan _lastRenderingTime = TimeSpan.Zero;
+    private bool _isRenderLoopActive;
     private bool _leftPressed;
     private bool _rightPressed;
 
     public MainWindow()
     {
         InitializeComponent();
-        this.Loaded += Window_Loaded;
+        this.Loaded += MainWindow_Loaded;
     }
 
     private static SolidColorBrush CreateFrozenBrush(Color color)
@@ -28,7 +32,7 @@ public partial class MainWindow : Window
         return brush;
     }
 
-    private void Window_Loaded(object sender, RoutedEventArgs e)
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         if (_engine != null)
         {
@@ -45,6 +49,8 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        StopRenderLoop();
+
         if (_engine != null)
         {
             _engine.Stop();
@@ -78,6 +84,64 @@ public partial class MainWindow : Window
         Keyboard.Focus(this);
 
         _engine.StartGame();
+        StartRenderLoop();
+    }
+
+    private void StartRenderLoop()
+    {
+        _lastRenderingTime = TimeSpan.Zero;
+        _frameStopwatch.Restart();
+
+        if (!_isRenderLoopActive)
+        {
+            CompositionTarget.Rendering += OnRendering;
+            _isRenderLoopActive = true;
+        }
+    }
+
+    private void StopRenderLoop()
+    {
+        if (_isRenderLoopActive)
+        {
+            CompositionTarget.Rendering -= OnRendering;
+            _isRenderLoopActive = false;
+        }
+
+        _frameStopwatch.Stop();
+        _lastRenderingTime = TimeSpan.Zero;
+    }
+
+    private void OnRendering(object? sender, EventArgs e)
+    {
+        if (_engine == null || !_engine.IsRunning)
+        {
+            StopRenderLoop();
+            return;
+        }
+
+        if (e is RenderingEventArgs args)
+        {
+            if (args.RenderingTime == _lastRenderingTime)
+            {
+                return;
+            }
+
+            _lastRenderingTime = args.RenderingTime;
+        }
+
+        double deltaTime = _frameStopwatch.Elapsed.TotalSeconds;
+        if (deltaTime <= 0)
+        {
+            return;
+        }
+
+        _frameStopwatch.Restart();
+        _engine.Tick(deltaTime);
+
+        if (!_engine.IsRunning)
+        {
+            StopRenderLoop();
+        }
     }
 
     private void OnObjectSpawned(GameObject gameObject)
