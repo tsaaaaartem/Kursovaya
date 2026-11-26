@@ -154,7 +154,7 @@ public class Engine
                 continue;
             }
 
-            if (obj.Y > ScreenHeight + 50.0)
+            if (obj.DestroyBool || obj.Y > ScreenHeight + 50.0)
             {
                 RemoveObjectAt(i);
             }

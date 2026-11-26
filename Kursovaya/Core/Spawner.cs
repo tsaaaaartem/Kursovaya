@@ -90,6 +90,16 @@ public class Spawner
             int direction = _random.Next(2) == 0 ? -1 : 1;
             return new MovingPlatform(x, y, speed, direction);
         }
+
+        if (roll < 0.12)
+        {
+            return new JumpboostPlatform(x, y);
+        }
+
+        if (roll < 0.2)
+        {
+            return new BreakablePlatform(x, y);
+        }
         
         return new StandardPlatform(x, y);
     }

@@ -85,16 +85,16 @@ public class Player : GameObject, IMovable, ICollidable, IScreenWrappable
         }
     }
 
-    public void LandOn(double platformTopY)
+    public void LandOn(double platformTopY, double boostmultiplier = 1.0)
     {
         Y = platformTopY - Height;
         PreviousBottom = platformTopY;
-        Jump();
+        Jump(boostmultiplier);
     }
     
-    public void Jump()
+    public void Jump(double boostmultiplier = 1.0)
     {
-        VelocityY = BaseJumpVelocity;
+        VelocityY = BaseJumpVelocity * boostmultiplier;
     }
     
 

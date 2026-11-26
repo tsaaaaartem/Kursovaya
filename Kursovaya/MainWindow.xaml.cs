@@ -22,7 +22,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        this.Loaded += MainWindow_Loaded;
+        Loaded += MainWindow_Loaded;
     }
 
     private static SolidColorBrush CreateFrozenBrush(Color color)
@@ -193,7 +193,24 @@ public partial class MainWindow : Window
                 Height = obj.Height,
                 Fill = Brushes.Coral
             },
-            _ => throw new NotSupportedException($"Неизвестный игровой объект: {obj.GetType().Name}")
+            JumpboostPlatform => new Rectangle
+            {
+                Width = obj.Width,
+                Height = obj.Height,
+                Fill = Brushes.DarkMagenta
+            },
+            BreakablePlatform => new Rectangle()
+            {
+                Width = obj.Width,
+                Height = obj.Height,
+                Fill = Brushes.LightSlateGray
+            },
+            _ => new Rectangle
+            {
+                Width = obj.Width,
+                Height = obj.Height,
+                Fill = Brushes.Red
+            }
         };
     }
 
