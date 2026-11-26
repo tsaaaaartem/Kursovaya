@@ -3,6 +3,8 @@
 public class CollisionResolver
 {
     private const double TopEdgeTolerance = 10.0;
+    
+    public event Action<Platform>? PlayerLanded;
 
     public void Resolve(Player player, IReadOnlyList<GameObject> objects)
     {
@@ -23,6 +25,7 @@ public class CollisionResolver
                 if (horizontalOverlap && crossedTopEdge)
                 {
                     platform.OnCollision(player);
+                    PlayerLanded?.Invoke(platform);
                     break;
                 }
             }

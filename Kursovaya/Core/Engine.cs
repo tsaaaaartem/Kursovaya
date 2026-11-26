@@ -6,22 +6,29 @@ public class Engine
 
     private readonly Spawner _spawner;
     private readonly Camera _camera;
-    private readonly CollisionResolver _collisionResolver;
+    private readonly Scorer _scorer;
+    
+    private readonly CollisionResolver _collisionResolver = new();
     
     private readonly List<Platform> _platformBuffer = new();
     private readonly List<GameObject> _objects = new();
     private readonly List<Platform> _spawnBuffer = new();
-
+    
     private Player? _player;
     private bool _isRunning;
 
     public double ScreenWidth { get; }
     public double ScreenHeight { get; }
     public bool IsRunning => _isRunning;
+    public int Score => _scorer.CurrentScore;
+    public int ScoreMultiplier => _scorer.Multiplier;
+    
 
     public event Action<GameObject>? ObjectSpawned;
     public event Action<GameObject>? ObjectRemoved;
     public event Action? FrameUpdated;
+    public event Action<int>? ScoreUpdated;
+    public event Action<int>? MultiplierUpdated;
 
     public Engine(double screenWidth, double screenHeight)
     {
@@ -30,6 +37,11 @@ public class Engine
         _spawner = new Spawner(screenWidth);
         _camera = new Camera(screenHeight);
         _collisionResolver = new CollisionResolver();
+        _scorer = new Scorer(Player.MaxJumpHeight);
+        
+        _scorer.ScoreChanged += score => ScoreUpdated?.Invoke(score);
+        _scorer.MultiplierChanged += multiplier => MultiplierUpdated?.Invoke(multiplier);
+        _collisionResolver.PlayerLanded += _scorer.RegisterLanding;
     }
 
     public void StartGame()
@@ -38,6 +50,9 @@ public class Engine
 
         double startX = (ScreenWidth - Player.DefaultWidth) / 2.0;
         double startY = ScreenHeight - 130.0;
+        double startPlatformY = startY + Player.DefaultHeight + 18.0;
+
+        _scorer.Reset(startPlatformY);
 
         _player = new Player(startX, startY, ScreenWidth);
         AddObject(_player);
@@ -45,7 +60,7 @@ public class Engine
         _spawnBuffer.Clear();
         _spawner.CreateInitialPlatforms(
             startX + Player.DefaultWidth / 2.0,
-            startY + Player.DefaultHeight + 18.0,
+            startPlatformY,
             _spawnBuffer);
 
         for (int i = 0; i < _spawnBuffer.Count; i++)
@@ -142,6 +157,8 @@ public class Engine
         }
 
         _spawner.ShiftSpawnTrackers(shiftY);
+
+        _scorer.AddHeight(shiftY);
     }
 
     private void RemoveOutdatedObjects()
@@ -182,7 +199,6 @@ public class Engine
         }
 
         _player = null;
-        
         _camera.ResetCameraTargetY();
     }
 

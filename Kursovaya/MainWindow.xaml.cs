@@ -18,6 +18,12 @@ public partial class MainWindow : Window
     private bool _isRenderLoopActive;
     private bool _leftPressed;
     private bool _rightPressed;
+    private double _totalHeightClimbed;
+    
+    private const double ScorePixelsPerPoint = 10.0;
+
+    
+    public event Action<int>? ScoreUpdated;
 
     public MainWindow()
     {
@@ -43,6 +49,8 @@ public partial class MainWindow : Window
         _engine.ObjectSpawned += OnObjectSpawned;
         _engine.ObjectRemoved += OnObjectRemoved;
         _engine.FrameUpdated += OnFrameUpdated;
+        _engine.ScoreUpdated += OnScoreUpdated;
+        _engine.MultiplierUpdated += OnMultiplierUpdated;
 
         RestartGame();
     }
@@ -57,6 +65,8 @@ public partial class MainWindow : Window
             _engine.ObjectSpawned -= OnObjectSpawned;
             _engine.ObjectRemoved -= OnObjectRemoved;
             _engine.FrameUpdated -= OnFrameUpdated;
+            _engine.ScoreUpdated -= OnScoreUpdated;
+            _engine.MultiplierUpdated -= OnMultiplierUpdated;
         }
 
         base.OnClosed(e);
@@ -213,7 +223,17 @@ public partial class MainWindow : Window
             }
         };
     }
+    
+    private void OnScoreUpdated(int score)
+    {
+        ScoreTextBlock.Text = $"Счёт: {score}";
+    }
 
+    private void OnMultiplierUpdated(int multiplier)
+    {
+        MultiplierTextBlock.Text = $"x{multiplier}";
+    }
+    
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (_engine == null)
