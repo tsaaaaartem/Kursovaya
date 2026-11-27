@@ -25,13 +25,6 @@ public class MovingPlatform : Platform, IMovable, IScreenWrappable
 
     public void WrapScreen(double screenWidth)
     {
-        if (X + Width < 0)
-        {
-            X = screenWidth;
-        }
-        else if (X > screenWidth)
-        {
-            X = -Width;
-        }
+        WrapHorizontal(screenWidth);
     }
 }

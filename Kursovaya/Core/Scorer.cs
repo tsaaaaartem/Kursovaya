@@ -11,8 +11,8 @@ public class Scorer
 
     private double _scoreAccumulator;
     private double _startOriginY;
-    private double _lastLandingHeight;
-    
+    private double _highestLandingHeight;
+
     public double TotalHeight { get; private set; }
     public int CurrentScore { get; private set; }
     public int Multiplier { get; private set; } = 1;
@@ -30,7 +30,7 @@ public class Scorer
         TotalHeight = 0;
         _scoreAccumulator = 0;
         _startOriginY = startPlatformY;
-        _lastLandingHeight = 0;
+        _highestLandingHeight = 0;
         CurrentScore = 0;
         Multiplier = 1;
 
@@ -38,16 +38,16 @@ public class Scorer
         MultiplierChanged?.Invoke(Multiplier);
     }
 
-    public void AddHeight(double shiftY)
+    public void AddHeight(double climbed)
     {
-        if (shiftY <= 0)
+        if (climbed <= 0)
         {
             return;
         }
 
-        TotalHeight += shiftY;
+        TotalHeight += climbed;
 
-        _scoreAccumulator += (shiftY / PixelsPerPoint) * Multiplier;
+        _scoreAccumulator += (climbed / PixelsPerPoint) * Multiplier;
         int newScore = (int)_scoreAccumulator;
 
         if (newScore > CurrentScore)
@@ -57,18 +57,19 @@ public class Scorer
         }
     }
 
-    public void RegisterLanding(Platform platform)
+    public void RegisterLanding(ILandable surface)
     {
-        double currentLandingHeight = TotalHeight + (_startOriginY - platform.Y);
-        double heightGain = currentLandingHeight - _lastLandingHeight;
-        _lastLandingHeight = currentLandingHeight;
-        
+        double currentLandingHeight = _startOriginY - surface.Hitbox.Top;
+        double heightGain = currentLandingHeight - _highestLandingHeight;
+
         if (heightGain <= SameLevelTolerance)
         {
             UpdateMultiplier(1);
             return;
         }
-        
+
+        _highestLandingHeight = currentLandingHeight;
+
         if (heightGain > _boostHeightThreshold)
         {
             int newMultiplier = Math.Min(MaxMultiplier, Multiplier + 1);

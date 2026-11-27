@@ -1,8 +1,6 @@
-﻿using System.Windows;
+﻿namespace Kursovaya;
 
-namespace Kursovaya;
-
-public class Player : GameObject, IMovable, ICollidable, IScreenWrappable
+public class Player : GameObject, IMovable, IScreenWrappable, IJumpable
 {
     public const double DefaultWidth = 36;
     public const double DefaultHeight = 36;
@@ -14,24 +12,23 @@ public class Player : GameObject, IMovable, ICollidable, IScreenWrappable
     private const double HorizontalAcceleration = 2000.0;
     private const double HorizontalFriction = 1000.0;
 
-    private readonly double _screenWidth;
     private bool _moveLeft;
     private bool _moveRight;
-    public bool IsDead { get; private set; }
 
+    public bool IsDead { get; private set; }
     public double VelocityX { get; private set; }
     public double VelocityY { get; private set; }
     public double PreviousBottom { get; private set; }
-    
-    public Rect Hitbox => new(X, Y, Width, Height);
 
     public static double MaxJumpHeight =>
         (BaseJumpVelocity * BaseJumpVelocity) / (2.0 * Gravity);
 
-    public Player(double x, double y, double screenWidth)
+    public event Action<double>? Jumped;
+    public event Action? Died;
+
+    public Player(double x, double y)
         : base(x, y, DefaultWidth, DefaultHeight)
     {
-        _screenWidth = screenWidth;
         PreviousBottom = y + Height;
     }
 
@@ -41,7 +38,43 @@ public class Player : GameObject, IMovable, ICollidable, IScreenWrappable
         _moveRight = moveRight;
     }
 
-    public void MoveHorizontal(double deltaTime)
+    public void Move(double deltaTime)
+    {
+        PreviousBottom = Y + Height;
+        MoveHorizontal(deltaTime);
+        ApplyGravity(deltaTime);
+    }
+
+    public void WrapScreen(double screenWidth)
+    {
+        WrapHorizontal(screenWidth);
+    }
+
+    public void LandOn(double surfaceY, double boostMultiplier = 1.0)
+    {
+        Y = surfaceY - Height;
+        PreviousBottom = surfaceY;
+        Jump(boostMultiplier);
+    }
+
+    public void Jump(double boostMultiplier = 1.0)
+    {
+        VelocityY = BaseJumpVelocity * boostMultiplier;
+        Jumped?.Invoke(boostMultiplier);
+    }
+
+    public void Die()
+    {
+        if (IsDead)
+        {
+            return;
+        }
+
+        IsDead = true;
+        Died?.Invoke();
+    }
+
+    private void MoveHorizontal(double deltaTime)
     {
         int direction = 0;
         if (_moveLeft) direction -= 1;
@@ -72,54 +105,11 @@ public class Player : GameObject, IMovable, ICollidable, IScreenWrappable
 
         X += VelocityX * deltaTime;
     }
-    
-    public void WrapScreen(double screenWidth)
-    {
-        if (X + Width < 0)
-        {
-            X = screenWidth;
-        }
-        else if (X > screenWidth)
-        {
-            X = -Width;
-        }
-    }
 
-    public void LandOn(double platformTopY, double boostmultiplier = 1.0)
-    {
-        Y = platformTopY - Height;
-        PreviousBottom = platformTopY;
-        Jump(boostmultiplier);
-    }
-    
-    public void Jump(double boostmultiplier = 1.0)
-    {
-        VelocityY = BaseJumpVelocity * boostmultiplier;
-    }
-    
-
-    public void ApplyGravity(double deltaTime)
+    private void ApplyGravity(double deltaTime)
     {
         double prevVelocityY = VelocityY;
         VelocityY += Gravity * deltaTime;
         Y += (prevVelocityY + VelocityY) * 0.5 * deltaTime;
-    }
-
-    public void Move(double deltaTime)
-    {
-        PreviousBottom = Y + Height;
-        MoveHorizontal(deltaTime);
-        ApplyGravity(deltaTime);
-    }
-
-    public override void ShiftY(double deltaY)
-    {
-        base.ShiftY(deltaY);
-        PreviousBottom += deltaY;
-    }
-    
-    public void OnCollision(GameObject other)
-    {
-        //
     }
 }

@@ -10,7 +10,7 @@
         Title="StarJump" Height="1000" Width="600"
         PreviewKeyDown="Window_PreviewKeyDown"
         PreviewKeyUp="Window_PreviewKeyUp">
-    
+
     <Grid Margin="10">
         <Canvas x:Name="GameCanvas" ClipToBounds="True">
             <Canvas.Background>
@@ -20,28 +20,27 @@
                 </LinearGradientBrush>
             </Canvas.Background>
         </Canvas>
-        
+
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Top"
                     Margin="12"
                     IsHitTestVisible="False">
-            
+
             <TextBlock x:Name="ScoreTextBlock"
-                       HorizontalAlignment="Left"
-                       VerticalAlignment="Top"
-                       Padding="10"
+                       VerticalAlignment="Center"
+                       Margin="0,0,12,0"
                        Text="Счёт: 0"
                        Foreground="White"
                        FontSize="20"
                        FontWeight="Bold" />
-            
+
             <TextBlock x:Name="MultiplierTextBlock"
+                       VerticalAlignment="Center"
                        Text="x1"
                        Foreground="#FACC15"
                        FontSize="20"
                        FontWeight="Bold" />
         </StackPanel>
-        
     </Grid>
 </Window>

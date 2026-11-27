@@ -6,7 +6,9 @@ public abstract class GameObject
     public double Y { get; protected set; }
     public double Width { get; protected set; }
     public double Height { get; protected set; }
-    public bool DestroyBool {get; protected set;}
+    public bool IsDestroyed { get; protected set; }
+
+    public virtual Bounds Hitbox => new(X, Y, Width, Height);
 
     protected GameObject(double x, double y, double width, double height)
     {
@@ -16,13 +18,20 @@ public abstract class GameObject
         Height = height;
     }
 
-    public virtual void ShiftY(double deltaY)
-    {
-        Y += deltaY;
-    }
-    
     public void Destroy()
     {
-        DestroyBool = true;
+        IsDestroyed = true;
+    }
+
+    protected void WrapHorizontal(double screenWidth)
+    {
+        if (X + Width < 0)
+        {
+            X = screenWidth;
+        }
+        else if (X > screenWidth)
+        {
+            X = -Width;
+        }
     }
 }

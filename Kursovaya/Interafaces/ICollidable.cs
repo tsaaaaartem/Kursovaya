@@ -1,9 +1,7 @@
-﻿using System.Windows;
-
-namespace Kursovaya;
+﻿namespace Kursovaya;
 
 public interface ICollidable
 {
-    Rect Hitbox { get; }
+    Bounds Hitbox { get; }
     void OnCollision(GameObject other);
 }

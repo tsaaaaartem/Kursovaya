@@ -9,8 +9,8 @@ public class JumpboostPlatform : Platform
     {
     }
 
-    public override void OnPlayerLand(Player player)
+    public override void OnLand(IJumpable jumper)
     {
-        player.LandOn(Y, BoostMultiplier);
+        jumper.LandOn(Y, BoostMultiplier);
     }
 }

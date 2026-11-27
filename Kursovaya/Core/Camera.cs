@@ -1,6 +1,4 @@
-﻿namespace Kursovaya;
-
-public class Camera
+﻿public class Camera
 {
     private const double FollowSpeed = 6.5;
     private const double MiddleLineRatio = 0.6;
@@ -8,49 +6,48 @@ public class Camera
     private const double SnapThreshold = 0.5;
 
     private readonly double _screenHeight;
-    private double _cachedTargetY;
+    private double _targetY;
+
+    public double Y { get; private set; }
+    public double BottomY => Y + _screenHeight;
 
     public Camera(double screenHeight)
     {
         _screenHeight = screenHeight;
-        ResetCameraTargetY();
     }
 
-    public void ResetCameraTargetY()
+    public void Reset()
     {
-        _cachedTargetY = _screenHeight * MiddleLineRatio;
+        Y = 0;
+        _targetY = 0;
     }
 
-    public double CalculateShiftY(double playerY, double deltaTime)
+    public double Update(double playerY, double deltaTime)
     {
-        double middleLine = _screenHeight * MiddleLineRatio;
-        
-        if (playerY < _cachedTargetY)
+        double prevY = Y;
+
+        double desiredCameraY = playerY - _screenHeight * MiddleLineRatio;
+        if (desiredCameraY < _targetY)
         {
-            _cachedTargetY = playerY;
+            _targetY = desiredCameraY;
         }
 
-        double desiredShift = middleLine - _cachedTargetY;
-        if (desiredShift <= 0)
+        double distance = Y - _targetY;
+        if (distance > 0)
         {
-            return 0;
-        }
-        
-        double smoothShift = desiredShift <= SnapThreshold
-            ? desiredShift
-            : desiredShift * Math.Min(1.0, FollowSpeed * deltaTime);
+            double step = distance <= SnapThreshold
+                ? distance
+                : distance * Math.Min(1.0, FollowSpeed * deltaTime);
 
-
-        double upperClampLine = _screenHeight * UpperClampRatio;
-        if (playerY + smoothShift < upperClampLine)
-        {
-            smoothShift = upperClampLine - playerY;
+            Y -= step;
         }
 
-        smoothShift = Math.Min(smoothShift, desiredShift);
+        double maxCameraY = playerY - _screenHeight * UpperClampRatio;
+        if (Y > maxCameraY)
+        {
+            Y = maxCameraY;
+        }
 
-        _cachedTargetY += smoothShift;
-
-        return smoothShift > 0 ? smoothShift : 0;
+        return prevY - Y; 
     }
 }

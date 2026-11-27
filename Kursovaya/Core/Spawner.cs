@@ -1,44 +1,45 @@
-﻿using System;
-using System.Collections.Generic;
-using Kursovaya;
+﻿namespace Kursovaya;
 
-namespace Kursovaya;
+public sealed record PlatformSpawnRule(double Weight, Func<double, double, Platform> Factory);
 
 public class Spawner
 {
     private const double MinGapRatio = 0.34;
     private const double MaxGapRatio = 0.56;
     private const double MaxPairJumpRatio = 0.90;
-
-    private const double InitialWaveDelay = 3.0;
-    private const double MinHorizontalDistanceFromPlayer = 85.0;
-    private const double MinDistanceBetweenWaveObjects = 65.0;
+    private const double SpawnMarginAboveCamera = 40.0;
 
     private readonly double _screenWidth;
+    private readonly double _maxJumpHeight;
     private readonly Random _random = new();
+    private readonly List<PlatformSpawnRule> _rules;
+    private readonly double _totalWeight;
 
     private double _highestPlatformY;
     private double _lastGap;
-    private double _waveTimer;
 
-    public Spawner(double screenWidth)
+    public Spawner(
+        double screenWidth,
+        double maxJumpHeight,
+        IEnumerable<PlatformSpawnRule>? rules = null)
     {
         _screenWidth = screenWidth;
+        _maxJumpHeight = maxJumpHeight;
+        _rules = rules?.ToList() ?? CreateDefaultRules();
+        _totalWeight = _rules.Sum(rule => rule.Weight);
     }
 
     public void Reset()
     {
         _highestPlatformY = 0;
         _lastGap = 0;
-        _waveTimer = InitialWaveDelay;
     }
 
-    public void ShiftSpawnTrackers(double deltaY)
-    {
-        _highestPlatformY += deltaY;
-    }
-
-    public void CreateInitialPlatforms(double playerCenterX, double startPlatformY, List<Platform> target)
+    public void CreateInitialPlatforms(
+        double playerCenterX,
+        double startPlatformY,
+        double cameraTopY,
+        List<Platform> target)
     {
         Reset();
 
@@ -51,22 +52,22 @@ public class Spawner
         _highestPlatformY = startPlatformY;
         _lastGap = 0;
 
-        GeneratePlatformsAbove(target);
+        GeneratePlatformsAbove(cameraTopY, target);
     }
 
-    public void GeneratePlatformsAbove(List<Platform> target)
+    public void GeneratePlatformsAbove(double cameraTopY, List<Platform> target)
     {
-        if (_highestPlatformY <= -40.0)
+        double spawnCeilingY = cameraTopY - SpawnMarginAboveCamera;
+        if (_highestPlatformY <= spawnCeilingY)
         {
             return;
         }
 
-        double maxJump = Player.MaxJumpHeight;
-        double minGap = maxJump * MinGapRatio;
-        double maxGap = maxJump * MaxGapRatio;
-        double maxPairGap = maxJump * MaxPairJumpRatio;
+        double minGap = _maxJumpHeight * MinGapRatio;
+        double maxGap = _maxJumpHeight * MaxGapRatio;
+        double maxPairGap = _maxJumpHeight * MaxPairJumpRatio;
 
-        while (_highestPlatformY > -40.0)
+        while (_highestPlatformY > spawnCeilingY)
         {
             double currentMaxGap = Math.Clamp(maxPairGap - _lastGap, minGap, maxGap);
             double gap = minGap + _random.NextDouble() * (currentMaxGap - minGap);
@@ -82,59 +83,34 @@ public class Spawner
 
     private Platform CreateRandomPlatform(double x, double y)
     {
-        double roll = _random.NextDouble();
+        double roll = _random.NextDouble() * _totalWeight;
+        double cumulative = 0;
 
-        if (roll < 0.1)
+        for (int i = 0; i < _rules.Count; i++)
         {
-            double speed = 80.0 + _random.NextDouble() * 90.0;
-            int direction = _random.Next(2) == 0 ? -1 : 1;
-            return new MovingPlatform(x, y, speed, direction);
+            cumulative += _rules[i].Weight;
+            if (roll < cumulative)
+            {
+                return _rules[i].Factory(x, y);
+            }
         }
 
-        if (roll < 0.12)
-        {
-            return new JumpboostPlatform(x, y);
-        }
-
-        if (roll < 0.2)
-        {
-            return new BreakablePlatform(x, y);
-        }
-        
         return new StandardPlatform(x, y);
     }
 
-    private double PickSpawnX(double objectWidth, double playerCenterX, List<double> usedCentersX)
+    private List<PlatformSpawnRule> CreateDefaultRules()
     {
-        double maxX = Math.Max(0, _screenWidth - objectWidth);
-        double fallbackX = _random.NextDouble() * maxX;
-
-        for (int attempt = 0; attempt < 20; attempt++)
-        {
-            double candidateX = _random.NextDouble() * maxX;
-            double candidateCenterX = candidateX + objectWidth / 2.0;
-
-            if (Math.Abs(candidateCenterX - playerCenterX) < MinHorizontalDistanceFromPlayer)
+        return
+        [
+            new PlatformSpawnRule(0.10, (x, y) =>
             {
-                continue;
-            }
-
-            bool tooCloseToOther = false;
-            for (int i = 0; i < usedCentersX.Count; i++)
-            {
-                if (Math.Abs(candidateCenterX - usedCentersX[i]) < MinDistanceBetweenWaveObjects)
-                {
-                    tooCloseToOther = true;
-                    break;
-                }
-            }
-
-            if (!tooCloseToOther)
-            {
-                return candidateX;
-            }
-        }
-
-        return fallbackX;
+                double speed = 80.0 + _random.NextDouble() * 90.0;
+                int direction = _random.Next(2) == 0 ? -1 : 1;
+                return new MovingPlatform(x, y, speed, direction);
+            }),
+            new PlatformSpawnRule(0.02, (x, y) => new JumpboostPlatform(x, y)),
+            new PlatformSpawnRule(0.08, (x, y) => new BreakablePlatform(x, y)),
+            new PlatformSpawnRule(0.80, (x, y) => new StandardPlatform(x, y))
+        ];
     }
 }
