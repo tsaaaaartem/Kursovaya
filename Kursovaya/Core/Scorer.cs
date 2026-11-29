@@ -2,6 +2,7 @@
 
 public class Scorer
 {
+    private const double DifficultyHalfPointHeight = 12000.0;
     private const double PixelsPerPoint = 10.0;
     private const double BoostJumpRatio = 0.65;
     private const double SameLevelTolerance = 10.0;
@@ -16,6 +17,9 @@ public class Scorer
     public double TotalHeight { get; private set; }
     public int CurrentScore { get; private set; }
     public int Multiplier { get; private set; } = 1;
+    
+    public double NormalizedDifficulty =>
+        TotalHeight <= 0 ? 0.0 : TotalHeight / (TotalHeight + DifficultyHalfPointHeight);
 
     public event Action<int>? ScoreChanged;
     public event Action<int>? MultiplierChanged;

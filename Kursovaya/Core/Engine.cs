@@ -9,6 +9,7 @@ public class Engine
     private readonly Camera _camera;
     private readonly Scorer _scorer;
     private readonly CollisionResolver _collisionResolver = new();
+    private readonly StageManager _stageManager = new();
 
     private readonly List<GameObject> _objects = new();
     private readonly List<Platform> _spawnBuffer = new();
@@ -32,6 +33,7 @@ public class Engine
     public event Action<BreakablePlatform>? PlatformBroken;
     public event Action? GameStarted;
     public event Action<int>? GameOver;
+    public event Action<string>? StageChanged;
 
     public Engine(double screenWidth, double screenHeight)
     {
@@ -44,6 +46,7 @@ public class Engine
         _scorer.ScoreChanged += score => ScoreUpdated?.Invoke(score);
         _scorer.MultiplierChanged += multiplier => MultiplierUpdated?.Invoke(multiplier);
         _collisionResolver.PlayerLanded += _scorer.RegisterLanding;
+        _stageManager.StageChanged += preset => StageChanged?.Invoke(preset.Name);
     }
 
     public void StartGame()
@@ -55,6 +58,7 @@ public class Engine
         double startPlatformY = startY + Player.DefaultHeight + 18.0;
 
         _scorer.Reset(startPlatformY);
+        _stageManager.Reset();
 
         _player = new Player(startX, startY);
         _player.Jumped += OnPlayerJumped;
@@ -66,6 +70,8 @@ public class Engine
             startX + Player.DefaultWidth / 2.0,
             startPlatformY,
             _camera.Y,
+            _stageManager.CurrentPreset,
+            _stageManager.Difficulty,
             _spawnBuffer);
 
         for (int i = 0; i < _spawnBuffer.Count; i++)
@@ -110,6 +116,7 @@ public class Engine
         }
 
         UpdateCameraAndScore(deltaTime);
+        _stageManager.Update(_scorer.TotalHeight, deltaTime);
         SpawnPlatformsAboveCamera();
         RemoveOutdatedObjects();
 
@@ -154,7 +161,11 @@ public class Engine
     private void SpawnPlatformsAboveCamera()
     {
         _spawnBuffer.Clear();
-        _spawner.GeneratePlatformsAbove(_camera.Y, _spawnBuffer);
+        _spawner.GeneratePlatformsAbove(
+            _camera.Y,
+            _stageManager.CurrentPreset,
+            _stageManager.Difficulty,
+            _spawnBuffer);
 
         for (int i = 0; i < _spawnBuffer.Count; i++)
         {
