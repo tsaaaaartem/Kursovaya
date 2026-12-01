@@ -7,10 +7,10 @@ public class Player : GameObject, IMovable, IScreenWrappable, IJumpable
     public const double Gravity = 1650.0;
     public const double BaseJumpVelocity = -850.0;
 
-    private const double MaxHorizontalSpeed = 600.0;
+    private const double MaxHorizontalSpeed = 1000.0;
     private const double MinHorizontalSpeed = 150.0;
-    private const double HorizontalAcceleration = 2000.0;
-    private const double HorizontalFriction = 1000.0;
+    private const double HorizontalAcceleration = 1500.0;
+    private const double HorizontalFriction = 1500.0;
 
     private bool _moveLeft;
     private bool _moveRight;

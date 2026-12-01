@@ -1,4 +1,6 @@
-﻿public class Camera
+﻿namespace Kursovaya;
+
+public class Camera
 {
     private const double FollowSpeed = 6.5;
     private const double MiddleLineRatio = 0.6;
@@ -10,6 +12,7 @@
 
     public double Y { get; private set; }
     public double BottomY => Y + _screenHeight;
+    public double FollowLineY => _screenHeight * MiddleLineRatio;
 
     public Camera(double screenHeight)
     {
@@ -48,6 +51,6 @@
             Y = maxCameraY;
         }
 
-        return prevY - Y; 
+        return prevY - Y;
     }
 }

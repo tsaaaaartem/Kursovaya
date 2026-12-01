@@ -7,7 +7,7 @@ public class Engine
 
     private readonly Spawner _spawner;
     private readonly Camera _camera;
-    private readonly Scorer _scorer;
+    private readonly Scorer _scorer = new();
     private readonly CollisionResolver _collisionResolver = new();
     private readonly StageManager _stageManager = new();
 
@@ -20,15 +20,15 @@ public class Engine
     public double ScreenWidth { get; }
     public double ScreenHeight { get; }
     public double CameraY => _camera.Y;
+    public double CameraFollowLineY => _camera.FollowLineY;
     public bool IsRunning => _isRunning;
     public int Score => _scorer.CurrentScore;
-    public int ScoreMultiplier => _scorer.Multiplier;
+    public double TotalHeight => _scorer.TotalHeight;
 
     public event Action<GameObject>? ObjectSpawned;
     public event Action<GameObject>? ObjectRemoved;
     public event Action? FrameUpdated;
     public event Action<int>? ScoreUpdated;
-    public event Action<int>? MultiplierUpdated;
     public event Action<double>? PlayerJumped;
     public event Action<BreakablePlatform>? PlatformBroken;
     public event Action? GameStarted;
@@ -41,11 +41,8 @@ public class Engine
         ScreenHeight = screenHeight;
         _spawner = new Spawner(screenWidth, Player.MaxJumpHeight);
         _camera = new Camera(screenHeight);
-        _scorer = new Scorer(Player.MaxJumpHeight);
 
         _scorer.ScoreChanged += score => ScoreUpdated?.Invoke(score);
-        _scorer.MultiplierChanged += multiplier => MultiplierUpdated?.Invoke(multiplier);
-        _collisionResolver.PlayerLanded += _scorer.RegisterLanding;
         _stageManager.StageChanged += preset => StageChanged?.Invoke(preset.Name);
     }
 
@@ -57,7 +54,7 @@ public class Engine
         double startY = ScreenHeight - 130.0;
         double startPlatformY = startY + Player.DefaultHeight + 18.0;
 
-        _scorer.Reset(startPlatformY);
+        _scorer.Reset();
         _stageManager.Reset();
 
         _player = new Player(startX, startY);
@@ -107,7 +104,9 @@ public class Engine
 
         UpdateMovables(deltaTime);
 
-        _collisionResolver.Resolve(_player, _objects);
+        var visibleArea = new Bounds(0, _camera.Y, ScreenWidth, ScreenHeight);
+        _collisionResolver.Resolve(_player, _objects, visibleArea);
+        
         RemoveOutdatedObjects();
 
         if (!_isRunning)
@@ -175,7 +174,7 @@ public class Engine
 
     private void RemoveOutdatedObjects()
     {
-        double despawnY = _camera.BottomY + DespawnMargin;
+        double despawnY = _camera.BottomY;
 
         for (int i = _objects.Count - 1; i >= 0; i--)
         {
@@ -185,7 +184,7 @@ public class Engine
                 continue;
             }
 
-            if (obj.IsDestroyed || obj.Y > despawnY)
+            if (obj.IsDestroyed || obj.Y >= despawnY)
             {
                 RemoveObjectAt(i);
             }

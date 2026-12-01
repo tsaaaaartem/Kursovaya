@@ -1,12 +1,17 @@
-﻿using System.Windows;
+﻿using System.IO;
+using System.Windows;
 using System.Windows.Input;
 
 namespace Kursovaya;
 
 public partial class MainWindow : Window
 {
+    private const int MaxDisplayedRecords = 10;
+
     private Engine? _engine;
     private CanvasRenderer? _renderer;
+    private AttemptMarkerRenderer? _markerRenderer;
+    private RecordManager? _recordManager;
     private GameLoop? _gameLoop;
 
     private bool _leftPressed;
@@ -25,7 +30,10 @@ public partial class MainWindow : Window
             return;
         }
 
+        string recordsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "records.json");
+        _recordManager = new RecordManager(recordsPath);
         _renderer = new CanvasRenderer(GameCanvas, new VisualFactory());
+        _markerRenderer = new AttemptMarkerRenderer(MarkersCanvas);
         _gameLoop = new GameLoop();
         _engine = new Engine(GameCanvas.ActualWidth, GameCanvas.ActualHeight);
 
@@ -34,11 +42,10 @@ public partial class MainWindow : Window
         _engine.ObjectRemoved += _renderer.Remove;
         _engine.FrameUpdated += OnFrameUpdated;
         _engine.ScoreUpdated += OnScoreUpdated;
-        _engine.MultiplierUpdated += OnMultiplierUpdated;
         _engine.GameStarted += OnGameStarted;
         _engine.GameOver += OnGameOver;
 
-        RestartGame();
+        ShowStartMenu();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -53,7 +60,6 @@ public partial class MainWindow : Window
             _engine.ObjectRemoved -= _renderer.Remove;
             _engine.FrameUpdated -= OnFrameUpdated;
             _engine.ScoreUpdated -= OnScoreUpdated;
-            _engine.MultiplierUpdated -= OnMultiplierUpdated;
             _engine.GameStarted -= OnGameStarted;
             _engine.GameOver -= OnGameOver;
         }
@@ -69,7 +75,7 @@ public partial class MainWindow : Window
         base.OnDeactivated(e);
     }
 
-    private void RestartGame()
+    private void StartNewGame()
     {
         if (_engine == null)
         {
@@ -83,6 +89,11 @@ public partial class MainWindow : Window
         Keyboard.Focus(this);
 
         _engine.StartGame();
+    }
+
+    private void MenuActionButton_Click(object sender, RoutedEventArgs e)
+    {
+        StartNewGame();
     }
 
     private void OnObjectSpawned(GameObject gameObject)
@@ -103,26 +114,98 @@ public partial class MainWindow : Window
         }
 
         _renderer.UpdateAll(_engine.CameraY);
+        _markerRenderer?.Update(_engine.CameraY, _engine.ScreenHeight);
     }
 
     private void OnGameStarted()
     {
+        MenuOverlay.Visibility = Visibility.Collapsed;
+        ScoreTextBlock.Visibility = Visibility.Visible;
+
+        if (_engine != null && _recordManager != null && _markerRenderer != null)
+        {
+            _markerRenderer.SetAttempts(
+                _recordManager.GetDisplayMarkers(),
+                _recordManager.BestAttempt,
+                _engine.CameraFollowLineY,
+                _engine.CameraY,
+                _engine.ScreenHeight);
+        }
+
         _gameLoop?.Start();
     }
 
     private void OnGameOver(int finalScore)
     {
         _gameLoop?.Stop();
+
+        if (_engine == null || _recordManager == null)
+        {
+            return;
+        }
+
+        int previousBest = _recordManager.BestAttempt?.Score ?? 0;
+        AttemptRecord? savedAttempt = _recordManager.AddAttempt(finalScore, _engine.TotalHeight);
+        bool isNewRecord = finalScore > 0 && finalScore > previousBest;
+
+        ShowGameOverMenu(finalScore, savedAttempt, isNewRecord);
+    }
+
+    private void ShowStartMenu()
+    {
+        MenuTitleTextBlock.Text = "StarJump";
+        FinalScoreTextBlock.Visibility = Visibility.Collapsed;
+        NewRecordTextBlock.Visibility = Visibility.Collapsed;
+        MenuActionButton.Content = "Играть (Пробел)";
+        ScoreTextBlock.Visibility = Visibility.Collapsed;
+
+        UpdateRecordsList(currentAttempt: null);
+        MenuOverlay.Visibility = Visibility.Visible;
+
+        Focus();
+        Keyboard.Focus(this);
+    }
+
+    private void ShowGameOverMenu(int finalScore, AttemptRecord? currentAttempt, bool isNewRecord)
+    {
+        MenuTitleTextBlock.Text = "Игра окончена";
+        FinalScoreTextBlock.Text = $"Ваш счёт: {finalScore}";
+        FinalScoreTextBlock.Visibility = Visibility.Visible;
+        NewRecordTextBlock.Visibility = isNewRecord ? Visibility.Visible : Visibility.Collapsed;
+        MenuActionButton.Content = "Играть снова (Пробел)";
+
+        UpdateRecordsList(currentAttempt);
+        MenuOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void UpdateRecordsList(AttemptRecord? currentAttempt)
+    {
+        if (_recordManager == null)
+        {
+            return;
+        }
+
+        IReadOnlyList<AttemptRecord> topRecords = _recordManager.GetTopRecords(MaxDisplayedRecords);
+        var items = new List<RecordDisplayItem>(topRecords.Count);
+
+        for (int i = 0; i < topRecords.Count; i++)
+        {
+            AttemptRecord record = topRecords[i];
+            items.Add(new RecordDisplayItem(
+                $"#{i + 1}",
+                record.Score,
+                record.Date.ToString("dd.MM HH:mm"),
+                currentAttempt != null && record == currentAttempt,
+                i == 0));
+        }
+
+        RecordsList.ItemsSource = items;
+        NoRecordsTextBlock.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnScoreUpdated(int score)
     {
         ScoreTextBlock.Text = $"Счёт: {score}";
-    }
-
-    private void OnMultiplierUpdated(int multiplier)
-    {
-        MultiplierTextBlock.Text = $"x{multiplier}";
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -136,7 +219,7 @@ public partial class MainWindow : Window
 
         if (key == Key.Space && !e.IsRepeat)
         {
-            RestartGame();
+            StartNewGame();
             e.Handled = true;
             return;
         }
@@ -180,4 +263,11 @@ public partial class MainWindow : Window
             _engine.SetPlayerInput(_leftPressed, _rightPressed);
         }
     }
+
+    private sealed record RecordDisplayItem(
+        string RankText,
+        int Score,
+        string DateText,
+        bool IsCurrent,
+        bool IsBest);
 }

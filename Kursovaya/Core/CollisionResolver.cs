@@ -6,13 +6,13 @@ public class CollisionResolver
 
     public event Action<ILandable>? PlayerLanded;
 
-    public void Resolve(Player player, IReadOnlyList<GameObject> objects)
+    public void Resolve(Player player, IReadOnlyList<GameObject> objects, Bounds visibleArea)
     {
-        ResolveLandings(player, objects);
+        ResolveLandings(player, objects, visibleArea);
         ResolveGeneralCollisions(player, objects);
     }
 
-    private void ResolveLandings(Player player, IReadOnlyList<GameObject> objects)
+    private void ResolveLandings(Player player, IReadOnlyList<GameObject> objects, Bounds visibleArea)
     {
         if (player.VelocityY <= 0)
         {
@@ -30,8 +30,15 @@ public class CollisionResolver
             }
 
             Bounds surfaceBox = landable.Hitbox;
-            bool horizontalOverlap = playerBox.Right > surfaceBox.Left &&
-                                     playerBox.Left < surfaceBox.Right;
+            if (surfaceBox.Top >= visibleArea.Bottom || surfaceBox.Bottom <= visibleArea.Top)
+            {
+                continue;
+            }
+
+            double visibleOverlapLeft = Math.Max(visibleArea.Left, Math.Max(playerBox.Left, surfaceBox.Left));
+            double visibleOverlapRight = Math.Min(visibleArea.Right, Math.Min(playerBox.Right, surfaceBox.Right));
+            bool horizontalOverlap = visibleOverlapRight > visibleOverlapLeft;
+
             bool crossedTopEdge = player.PreviousBottom <= surfaceBox.Top + TopEdgeTolerance &&
                                   playerBox.Bottom >= surfaceBox.Top;
 
