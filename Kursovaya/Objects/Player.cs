@@ -2,7 +2,7 @@
 
 public class Player : GameObject, IMovable, IScreenWrappable, IJumpable
 {
-    public const double DefaultWidth = 36;
+    public const double DefaultWidth = 60;
     public const double DefaultHeight = 36;
     public const double Gravity = 1650.0;
     public const double BaseJumpVelocity = -850.0;

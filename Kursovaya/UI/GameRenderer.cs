@@ -21,6 +21,7 @@ public class CanvasRenderer
         UIElement element = _visualFactory.Create(obj);
         var transform = new TranslateTransform(obj.X, obj.Y - cameraY);
         element.RenderTransform = transform;
+        Panel.SetZIndex(element, obj is Player ? 10 : 0);
 
         _visuals[obj] = (element, transform);
         _canvas.Children.Add(element);
